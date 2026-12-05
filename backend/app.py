@@ -1,5 +1,4 @@
 import os
-from uuid import UUID
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
@@ -35,30 +34,9 @@ def event_or_404(event_id):
     return response.data[0] if response.data else None
 
 
-def is_uuid(value):
-    """Return whether a request value can be used with the UUID database keys."""
-    if not isinstance(value, str):
-        return False
-    try:
-        UUID(value)
-    except ValueError:
-        return False
-    return True
-
-
 @app.get("/")
 def index():
-    return jsonify({
-        "message": "Event registration API is running.",
-        "authentication": "not required",
-        "endpoints": [
-            "GET /api/events",
-            "GET /api/events/<id>",
-            "POST /api/registrations",
-            "GET /api/me/registrations?user_id=<id>",
-            "GET /api/events/<id>/registrations",
-        ],
-    })
+    return jsonify({"message": "Event registration API is running."})
 
 
 @app.get("/api/events")
@@ -70,8 +48,6 @@ def list_events():
 @app.get("/api/events/<event_id>")
 def get_event(event_id):
     """Return one event by its UUID."""
-    if not is_uuid(event_id):
-        return jsonify({"error": "event_id must be a valid UUID."}), 400
     event = event_or_404(event_id)
     if event is None:
         return jsonify({"error": "Event not found."}), 404
@@ -88,8 +64,6 @@ def create_registration():
     user_id, event_id = payload.get("user_id"), payload.get("event_id")
     if not user_id or not event_id:
         return jsonify({"error": "user_id and event_id are required."}), 400
-    if not is_uuid(user_id) or not is_uuid(event_id):
-        return jsonify({"error": "user_id and event_id must be valid UUIDs."}), 400
 
     event = event_or_404(event_id)
     if event is None:
@@ -123,8 +97,6 @@ def list_user_registrations():
     user_id = request.args.get("user_id")
     if not user_id:
         return jsonify({"error": "user_id query parameter is required."}), 400
-    if not is_uuid(user_id):
-        return jsonify({"error": "user_id must be a valid UUID."}), 400
     response = supabase.table("registrations").select("*, events(*)").eq("user_id", user_id).execute()
     return jsonify(response.data)
 
@@ -132,8 +104,6 @@ def list_user_registrations():
 @app.get("/api/events/<event_id>/registrations")
 def list_event_registrations(event_id):
     """Return a public attendee list; organizer checks are deliberately disabled."""
-    if not is_uuid(event_id):
-        return jsonify({"error": "event_id must be a valid UUID."}), 400
     if event_or_404(event_id) is None:
         return jsonify({"error": "Event not found."}), 404
     response = (
@@ -144,8 +114,4 @@ def list_event_registrations(event_id):
 
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000)),
-        debug=os.environ.get("FLASK_DEBUG") == "1",
-    )
+    app.run(debug=True)
